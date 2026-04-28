@@ -237,7 +237,12 @@
     const lastNapStart = entries.find(r => r.type === 'sieste_debut');
 
     if (lastNapEnd && (!lastNapStart || lastNapEnd.date >= lastNapStart.date)) {
-      document.getElementById('s-nap').textContent = `Ended ${timeAgo(lastNapEnd.date)}`;
+      // Find the sieste_debut that preceded this sieste_fin
+      const matchingStart = entries.find(r => r.type === 'sieste_debut' && r.date < lastNapEnd.date);
+      const durationStr = matchingStart
+        ? ` · ${formatDuration(Math.round((lastNapEnd.date - matchingStart.date) / 60000))}`
+        : '';
+      document.getElementById('s-nap').textContent = `Ended ${timeAgo(lastNapEnd.date)}${durationStr}`;
     } else if (lastNapStart) {
       const ongoing = Math.floor((now - lastNapStart.date) / 60000);
       document.getElementById('s-nap').textContent = `Ongoing — ${formatDuration(ongoing)} 😴`;
