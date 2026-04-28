@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -131,8 +132,8 @@
   // =============================================
   // ⚙️  CONFIGURATION
   // =============================================
-  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwUxjg6QMIo54F1wpsVZM7ryJoXeJjflz0cZ1PHLNU7kQZ8PF0lxEy49KmG3EbD4wB-/exec';
-  const MY_NAME = 'Jérémy'; // ← changer en 'Megan' sur le téléphone de Megan
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyPgJ1LxpIaeDMt2qNohVmmTEz6pMtp9SQW3tCnl6wTUuKxjANSwFOwpLsK3nvVe169WA/exec';
+  const MY_NAME = new URLSearchParams(window.location.search).get('who') || 'Jérémy';
   // =============================================
 
   const LABELS = {
