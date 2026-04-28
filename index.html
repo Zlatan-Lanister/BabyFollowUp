@@ -35,7 +35,6 @@
   .btn-icon { font-size: 36px; line-height: 1; }
   .btn-label { font-size: 15px; font-weight: 700; color: #1a1a1a; }
   .btn-sub { font-size: 12px; color: #555; }
-
   .btn-bottle { background: #FFE4CA; }
   .btn-nap-start { background: #C8D9FF; }
   .btn-nap-end { background: #C2EDD4; }
@@ -61,20 +60,41 @@
   .dot.error { background: #e74c3c; }
   @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
 
+  .summary {
+    background: #fff; border: 1px solid #eee; border-radius: 16px;
+    padding: 14px 16px; margin-bottom: 1.25rem;
+    flex-direction: column; gap: 0;
+  }
+  .summary-header {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .08em; color: #999; margin-bottom: 12px;
+  }
+  .summary-row {
+    display: flex; align-items: center; gap: 12px; padding: 8px 0;
+  }
+  .summary-row + .summary-row { border-top: 1px solid #f5f5f5; }
+  .summary-icon {
+    width: 34px; height: 34px; border-radius: 9px; font-size: 17px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .si-bottle { background: #FFE4CA; }
+  .si-nap    { background: #C8D9FF; }
+  .si-total  { background: #C2EDD4; }
+  .summary-body { flex: 1; }
+  .summary-label { font-size: 11px; color: #aaa; margin-bottom: 2px; }
+  .summary-value { font-size: 14px; font-weight: 600; color: #1a1a1a; }
+
   .section-title {
     font-size: 11px; font-weight: 700; text-transform: uppercase;
     letter-spacing: .08em; color: #999; margin-bottom: 10px;
   }
-
   .history { display: flex; flex-direction: column; gap: 8px; }
-
   .entry {
     display: flex; align-items: center; gap: 12px;
     background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 10px 12px;
     animation: fadeIn 0.3s ease;
   }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-
   .entry-icon {
     width: 36px; height: 36px; border-radius: 10px;
     display: flex; align-items: center; justify-content: center;
@@ -83,7 +103,6 @@
   .ic-bottle { background: #FFE4CA; }
   .ic-nap-start { background: #C8D9FF; }
   .ic-nap-end { background: #C2EDD4; }
-
   .entry-body { flex: 1; min-width: 0; }
   .entry-type { font-size: 14px; font-weight: 600; color: #1a1a1a; }
   .entry-time { font-size: 12px; color: #999; font-variant-numeric: tabular-nums; }
@@ -91,7 +110,6 @@
     font-size: 11px; background: #f2f2f2; border-radius: 20px;
     padding: 2px 10px; color: #666; white-space: nowrap; flex-shrink: 0;
   }
-
   .empty { text-align: center; padding: 2rem; color: #aaa; font-size: 14px; }
 </style>
 </head>
@@ -125,16 +143,37 @@
   <span id="status-msg">Connexion…</span>
 </div>
 
+<div class="summary" id="summary" style="display:none">
+  <div class="summary-header">☀️ Résumé du jour</div>
+  <div class="summary-row">
+    <div class="summary-icon si-bottle">🍼</div>
+    <div class="summary-body">
+      <div class="summary-label">Dernier biberon</div>
+      <div class="summary-value" id="s-bottle">—</div>
+    </div>
+  </div>
+  <div class="summary-row">
+    <div class="summary-icon si-nap">😴</div>
+    <div class="summary-body">
+      <div class="summary-label">Dernière sieste</div>
+      <div class="summary-value" id="s-nap">—</div>
+    </div>
+  </div>
+  <div class="summary-row">
+    <div class="summary-icon si-total">⏱️</div>
+    <div class="summary-body">
+      <div class="summary-label">Temps de dodo aujourd'hui</div>
+      <div class="summary-value" id="s-total">—</div>
+    </div>
+  </div>
+</div>
+
 <div class="section-title">Historique récent</div>
 <div class="history" id="history"></div>
 
 <script>
-  // =============================================
-  // ⚙️  CONFIGURATION
-  // =============================================
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyPgJ1LxpIaeDMt2qNohVmmTEz6pMtp9SQW3tCnl6wTUuKxjANSwFOwpLsK3nvVe169WA/exec';
   const MY_NAME = new URLSearchParams(window.location.search).get('who') || 'Jérémy';
-  // =============================================
 
   const LABELS = {
     biberon:      { label: 'Biberon',       icon: '🍼', css: 'ic-bottle'    },
@@ -156,8 +195,82 @@
   updateDate();
   setInterval(updateDate, 10000);
 
+  // Parse "dd/MM/yyyy HH:mm" → Date object
+  function parseTS(ts) {
+    if (!ts) return null;
+    const [datePart, timePart] = String(ts).split(' ');
+    if (!datePart || !timePart) return null;
+    const [d, m, y] = datePart.split('/');
+    const [h, min] = timePart.split(':');
+    return new Date(+y, +m - 1, +d, +h, +min);
+  }
+
+  function timeAgo(date) {
+    const diff = Math.floor((Date.now() - date.getTime()) / 60000);
+    if (diff < 1) return "à l'instant";
+    if (diff < 60) return `il y a ${diff} min`;
+    const h = Math.floor(diff / 60);
+    const m = diff % 60;
+    return m > 0 ? `il y a ${h}h${String(m).padStart(2,'0')}` : `il y a ${h}h`;
+  }
+
+  function formatDuration(minutes) {
+    if (minutes < 60) return `${minutes} min`;
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return m > 0 ? `${h}h${String(m).padStart(2,'0')}` : `${h}h`;
+  }
+
+  function computeSummary(data) {
+    const now = new Date();
+    const todayStr = now.toLocaleDateString('fr-FR');
+
+    const entries = data.map(r => ({ ...r, date: parseTS(r.timestamp) })).filter(r => r.date);
+
+    // Last biberon
+    const lastBottle = entries.find(r => r.type === 'biberon');
+    document.getElementById('s-bottle').textContent = lastBottle
+      ? `${timeAgo(lastBottle.date)} (${lastBottle.timestamp.split(' ')[1]})`
+      : 'Aucun enregistré';
+
+    // Last nap status
+    const lastNapEnd   = entries.find(r => r.type === 'sieste_fin');
+    const lastNapStart = entries.find(r => r.type === 'sieste_debut');
+
+    if (lastNapEnd && (!lastNapStart || lastNapEnd.date >= lastNapStart.date)) {
+      document.getElementById('s-nap').textContent = `Terminée ${timeAgo(lastNapEnd.date)}`;
+    } else if (lastNapStart) {
+      const ongoing = Math.floor((now - lastNapStart.date) / 60000);
+      document.getElementById('s-nap').textContent = `En cours — ${formatDuration(ongoing)} 😴`;
+    } else {
+      document.getElementById('s-nap').textContent = 'Aucune sieste';
+    }
+
+    // Total nap time today
+    const todayEntries = entries
+      .filter(r => r.date.toLocaleDateString('fr-FR') === todayStr)
+      .sort((a, b) => a.date - b.date);
+
+    let totalNapMin = 0;
+    let napStart = null;
+    for (const e of todayEntries) {
+      if (e.type === 'sieste_debut') {
+        napStart = e.date;
+      } else if (e.type === 'sieste_fin' && napStart) {
+        totalNapMin += Math.round((e.date - napStart) / 60000);
+        napStart = null;
+      }
+    }
+    if (napStart) totalNapMin += Math.round((now - napStart) / 60000);
+
+    document.getElementById('s-total').textContent = totalNapMin > 0
+      ? formatDuration(totalNapMin) + (napStart ? ' (en cours)' : '')
+      : "Aucune sieste aujourd'hui";
+
+    document.getElementById('summary').style.display = 'flex';
+  }
+
   async function logEvent(type, btn) {
-    // Ripple animation
     const r = document.createElement('div');
     r.className = 'ripple';
     btn.appendChild(r);
@@ -187,6 +300,8 @@
         return;
       }
 
+      computeSummary(data);
+
       list.innerHTML = data.map(row => {
         const info = LABELS[row.type] || { label: row.type, icon: '?', css: '' };
         return `
@@ -202,7 +317,7 @@
 
       setStatus('ok', 'Synchronisé');
     } catch (e) {
-      setStatus('error', 'Impossible de charger l\'historique');
+      setStatus('error', "Impossible de charger l'historique");
     }
   }
 
