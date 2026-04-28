@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Suivi bébé</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, 'Helvetica Neue', sans-serif;
+    background: #FAF8F5;
+    min-height: 100dvh;
+    padding: 1.25rem 1rem 3rem;
+    max-width: 420px;
+    margin: 0 auto;
+  }
+
+  header { text-align: center; margin-bottom: 1.5rem; }
+  header h1 { font-size: 22px; font-weight: 700; }
+  header .date { font-size: 13px; color: #888; margin-top: 4px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .full { grid-column: span 2; }
+
+  .btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; padding: 1.25rem 1rem; border-radius: 18px; border: none;
+    cursor: pointer; min-height: 110px; font-family: inherit;
+    transition: transform 0.1s; -webkit-tap-highlight-color: transparent;
+    position: relative; overflow: hidden;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn-icon { font-size: 36px; line-height: 1; }
+  .btn-label { font-size: 15px; font-weight: 700; color: #1a1a1a; }
+  .btn-sub { font-size: 12px; color: #555; }
+
+  .btn-bottle { background: #FFE4CA; }
+  .btn-nap-start { background: #C8D9FF; }
+  .btn-nap-end { background: #C2EDD4; }
+
+  .ripple {
+    position: absolute; top: 50%; left: 50%;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: rgba(255,255,255,0.6);
+    transform: translate(-50%, -50%) scale(0);
+    animation: ripple 0.4s ease-out forwards;
+  }
+  @keyframes ripple { to { transform: translate(-50%, -50%) scale(20); opacity: 0; } }
+
+  .status {
+    display: flex; align-items: center; gap: 10px;
+    background: #fff; border: 1px solid #eee; border-radius: 12px;
+    padding: 10px 14px; margin-bottom: 1.25rem; font-size: 13px; color: #666;
+    min-height: 44px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #ccc; flex-shrink: 0; transition: background 0.3s; }
+  .dot.ok { background: #2ecc71; }
+  .dot.loading { background: #f39c12; animation: pulse 1s infinite; }
+  .dot.error { background: #e74c3c; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  .section-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .08em; color: #999; margin-bottom: 10px;
+  }
+
+  .history { display: flex; flex-direction: column; gap: 8px; }
+
+  .entry {
+    display: flex; align-items: center; gap: 12px;
+    background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 10px 12px;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  .entry-icon {
+    width: 36px; height: 36px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .ic-bottle { background: #FFE4CA; }
+  .ic-nap-start { background: #C8D9FF; }
+  .ic-nap-end { background: #C2EDD4; }
+
+  .entry-body { flex: 1; min-width: 0; }
+  .entry-type { font-size: 14px; font-weight: 600; color: #1a1a1a; }
+  .entry-time { font-size: 12px; color: #999; font-variant-numeric: tabular-nums; }
+  .entry-who {
+    font-size: 11px; background: #f2f2f2; border-radius: 20px;
+    padding: 2px 10px; color: #666; white-space: nowrap; flex-shrink: 0;
+  }
+
+  .empty { text-align: center; padding: 2rem; color: #aaa; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>👶 Suivi bébé</h1>
+  <div class="date" id="current-date"></div>
+</header>
+
+<div class="grid">
+  <button class="btn btn-bottle full" onclick="logEvent('biberon', this)">
+    <div class="btn-icon">🍼</div>
+    <div class="btn-label">Biberon</div>
+    <div class="btn-sub">Enregistrer maintenant</div>
+  </button>
+  <button class="btn btn-nap-start" onclick="logEvent('sieste_debut', this)">
+    <div class="btn-icon">😴</div>
+    <div class="btn-label">Début sieste</div>
+    <div class="btn-sub">Dodo !</div>
+  </button>
+  <button class="btn btn-nap-end" onclick="logEvent('sieste_fin', this)">
+    <div class="btn-icon">☀️</div>
+    <div class="btn-label">Fin sieste</div>
+    <div class="btn-sub">Réveil !</div>
+  </button>
+</div>
+
+<div class="status">
+  <div class="dot loading" id="dot"></div>
+  <span id="status-msg">Connexion…</span>
+</div>
+
+<div class="section-title">Historique récent</div>
+<div class="history" id="history"></div>
+
+<script>
+  // =============================================
+  // ⚙️  CONFIGURATION
+  // =============================================
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwUxjg6QMIo54F1wpsVZM7ryJoXeJjflz0cZ1PHLNU7kQZ8PF0lxEy49KmG3EbD4wB-/exec';
+  const MY_NAME = 'Jérémy'; // ← changer en 'Megan' sur le téléphone de Megan
+  // =============================================
+
+  const LABELS = {
+    biberon:      { label: 'Biberon',       icon: '🍼', css: 'ic-bottle'    },
+    sieste_debut: { label: 'Début sieste',  icon: '😴', css: 'ic-nap-start' },
+    sieste_fin:   { label: 'Fin sieste',    icon: '☀️', css: 'ic-nap-end'   }
+  };
+
+  function setStatus(state, msg) {
+    document.getElementById('dot').className = 'dot ' + state;
+    document.getElementById('status-msg').textContent = msg;
+  }
+
+  function updateDate() {
+    const now = new Date();
+    document.getElementById('current-date').textContent =
+      now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) +
+      ' · ' + now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  }
+  updateDate();
+  setInterval(updateDate, 10000);
+
+  async function logEvent(type, btn) {
+    // Ripple animation
+    const r = document.createElement('div');
+    r.className = 'ripple';
+    btn.appendChild(r);
+    setTimeout(() => r.remove(), 500);
+
+    setStatus('loading', 'Enregistrement…');
+    try {
+      const url = `${SCRIPT_URL}?action=add&type=${type}&who=${encodeURIComponent(MY_NAME)}`;
+      await fetch(url, { mode: 'no-cors' });
+      setStatus('ok', `${LABELS[type].label} enregistré ✓`);
+      setTimeout(loadHistory, 900);
+    } catch (e) {
+      setStatus('error', 'Erreur réseau — réessaie');
+    }
+  }
+
+  async function loadHistory() {
+    try {
+      const url = `${SCRIPT_URL}?action=history`;
+      const r = await fetch(url);
+      const data = await r.json();
+      const list = document.getElementById('history');
+
+      if (!data.length) {
+        list.innerHTML = '<div class="empty">Aucun événement encore 👶</div>';
+        setStatus('ok', 'Connecté');
+        return;
+      }
+
+      list.innerHTML = data.map(row => {
+        const info = LABELS[row.type] || { label: row.type, icon: '?', css: '' };
+        return `
+          <div class="entry">
+            <div class="entry-icon ${info.css}">${info.icon}</div>
+            <div class="entry-body">
+              <div class="entry-type">${info.label}</div>
+              <div class="entry-time">${row.timestamp}</div>
+            </div>
+            <div class="entry-who">${row.who}</div>
+          </div>`;
+      }).join('');
+
+      setStatus('ok', 'Synchronisé');
+    } catch (e) {
+      setStatus('error', 'Impossible de charger l\'historique');
+    }
+  }
+
+  loadHistory();
+</script>
+</body>
+</html>
