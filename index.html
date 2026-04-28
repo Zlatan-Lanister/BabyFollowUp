@@ -207,7 +207,7 @@
   function timeAgo(date) {
     const diff = Math.floor((Date.now() - date.getTime()) / 60000);
     if (diff < 1) return "just now";
-    if (diff < 60) return `${diff} min`;
+    if (diff < 60) return `${diff} min ago`;
     const h = Math.floor(diff / 60);
     const m = diff % 60;
     return m > 0 ? `${h}h${String(m).padStart(2,'0')}` : `${h}h`;
