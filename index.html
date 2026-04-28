@@ -1,10 +1,9 @@
-
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Suivi bébé</title>
+<title>Baby Tracker</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -116,59 +115,59 @@
 <body>
 
 <header>
-  <h1>👶 Suivi bébé</h1>
+  <h1>👶 Baby Tracker</h1>
   <div class="date" id="current-date"></div>
 </header>
 
 <div class="grid">
   <button class="btn btn-bottle full" onclick="logEvent('biberon', this)">
     <div class="btn-icon">🍼</div>
-    <div class="btn-label">Biberon</div>
-    <div class="btn-sub">Enregistrer maintenant</div>
+    <div class="btn-label">Bottle</div>
+    <div class="btn-sub">Log now</div>
   </button>
   <button class="btn btn-nap-start" onclick="logEvent('sieste_debut', this)">
     <div class="btn-icon">😴</div>
-    <div class="btn-label">Début sieste</div>
-    <div class="btn-sub">Dodo !</div>
+    <div class="btn-label">Nap start</div>
+    <div class="btn-sub">Sleep time!</div>
   </button>
   <button class="btn btn-nap-end" onclick="logEvent('sieste_fin', this)">
     <div class="btn-icon">☀️</div>
-    <div class="btn-label">Fin sieste</div>
-    <div class="btn-sub">Réveil !</div>
+    <div class="btn-label">Nap end</div>
+    <div class="btn-sub">Wake up!</div>
   </button>
 </div>
 
 <div class="status">
   <div class="dot loading" id="dot"></div>
-  <span id="status-msg">Connexion…</span>
+  <span id="status-msg">Connecting…</span>
 </div>
 
 <div class="summary" id="summary" style="display:none">
-  <div class="summary-header">☀️ Résumé du jour</div>
+  <div class="summary-header">☀️ Today's Summary</div>
   <div class="summary-row">
     <div class="summary-icon si-bottle">🍼</div>
     <div class="summary-body">
-      <div class="summary-label">Dernier biberon</div>
+      <div class="summary-label">Last bottle</div>
       <div class="summary-value" id="s-bottle">—</div>
     </div>
   </div>
   <div class="summary-row">
     <div class="summary-icon si-nap">😴</div>
     <div class="summary-body">
-      <div class="summary-label">Dernière sieste</div>
+      <div class="summary-label">Last nap</div>
       <div class="summary-value" id="s-nap">—</div>
     </div>
   </div>
   <div class="summary-row">
     <div class="summary-icon si-total">⏱️</div>
     <div class="summary-body">
-      <div class="summary-label">Temps de dodo aujourd'hui</div>
+      <div class="summary-label">Total nap time today</div>
       <div class="summary-value" id="s-total">—</div>
     </div>
   </div>
 </div>
 
-<div class="section-title">Historique récent</div>
+<div class="section-title">Recent history</div>
 <div class="history" id="history"></div>
 
 <script>
@@ -176,9 +175,9 @@
   const MY_NAME = new URLSearchParams(window.location.search).get('who') || 'Jérémy';
 
   const LABELS = {
-    biberon:      { label: 'Biberon',       icon: '🍼', css: 'ic-bottle'    },
-    sieste_debut: { label: 'Début sieste',  icon: '😴', css: 'ic-nap-start' },
-    sieste_fin:   { label: 'Fin sieste',    icon: '☀️', css: 'ic-nap-end'   }
+    biberon:      { label: 'Bottle',       icon: '🍼', css: 'ic-bottle'    },
+    sieste_debut: { label: 'Nap start',  icon: '😴', css: 'ic-nap-start' },
+    sieste_fin:   { label: 'Nap end',    icon: '☀️', css: 'ic-nap-end'   }
   };
 
   function setStatus(state, msg) {
@@ -189,8 +188,8 @@
   function updateDate() {
     const now = new Date();
     document.getElementById('current-date').textContent =
-      now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) +
-      ' · ' + now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) +
+      ' · ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   }
   updateDate();
   setInterval(updateDate, 10000);
@@ -207,11 +206,11 @@
 
   function timeAgo(date) {
     const diff = Math.floor((Date.now() - date.getTime()) / 60000);
-    if (diff < 1) return "à l'instant";
-    if (diff < 60) return `il y a ${diff} min`;
+    if (diff < 1) return "just now";
+    if (diff < 60) return `${diff} min`;
     const h = Math.floor(diff / 60);
     const m = diff % 60;
-    return m > 0 ? `il y a ${h}h${String(m).padStart(2,'0')}` : `il y a ${h}h`;
+    return m > 0 ? `${h}h${String(m).padStart(2,'0')}` : `${h}h`;
   }
 
   function formatDuration(minutes) {
@@ -223,7 +222,7 @@
 
   function computeSummary(data) {
     const now = new Date();
-    const todayStr = now.toLocaleDateString('fr-FR');
+    const todayStr = now.toLocaleDateString('en-GB');
 
     const entries = data.map(r => ({ ...r, date: parseTS(r.timestamp) })).filter(r => r.date);
 
@@ -231,24 +230,24 @@
     const lastBottle = entries.find(r => r.type === 'biberon');
     document.getElementById('s-bottle').textContent = lastBottle
       ? `${timeAgo(lastBottle.date)} (${lastBottle.timestamp.split(' ')[1]})`
-      : 'Aucun enregistré';
+      : 'None logged';
 
     // Last nap status
     const lastNapEnd   = entries.find(r => r.type === 'sieste_fin');
     const lastNapStart = entries.find(r => r.type === 'sieste_debut');
 
     if (lastNapEnd && (!lastNapStart || lastNapEnd.date >= lastNapStart.date)) {
-      document.getElementById('s-nap').textContent = `Terminée ${timeAgo(lastNapEnd.date)}`;
+      document.getElementById('s-nap').textContent = `Ended ${timeAgo(lastNapEnd.date)}`;
     } else if (lastNapStart) {
       const ongoing = Math.floor((now - lastNapStart.date) / 60000);
-      document.getElementById('s-nap').textContent = `En cours — ${formatDuration(ongoing)} 😴`;
+      document.getElementById('s-nap').textContent = `Ongoing — ${formatDuration(ongoing)} 😴`;
     } else {
-      document.getElementById('s-nap').textContent = 'Aucune sieste';
+      document.getElementById('s-nap').textContent = 'No nap';
     }
 
     // Total nap time today
     const todayEntries = entries
-      .filter(r => r.date.toLocaleDateString('fr-FR') === todayStr)
+      .filter(r => r.date.toLocaleDateString('en-GB') === todayStr)
       .sort((a, b) => a.date - b.date);
 
     let totalNapMin = 0;
@@ -264,8 +263,8 @@
     if (napStart) totalNapMin += Math.round((now - napStart) / 60000);
 
     document.getElementById('s-total').textContent = totalNapMin > 0
-      ? formatDuration(totalNapMin) + (napStart ? ' (en cours)' : '')
-      : "Aucune sieste aujourd'hui";
+      ? formatDuration(totalNapMin) + (napStart ? ' (ongoing)' : '')
+      : "No nap today";
 
     document.getElementById('summary').style.display = 'flex';
   }
@@ -276,14 +275,14 @@
     btn.appendChild(r);
     setTimeout(() => r.remove(), 500);
 
-    setStatus('loading', 'Enregistrement…');
+    setStatus('loading', 'Saving…');
     try {
       const url = `${SCRIPT_URL}?action=add&type=${type}&who=${encodeURIComponent(MY_NAME)}`;
       await fetch(url, { mode: 'no-cors' });
-      setStatus('ok', `${LABELS[type].label} enregistré ✓`);
+      setStatus('ok', `${LABELS[type].label} logged ✓`);
       setTimeout(loadHistory, 900);
     } catch (e) {
-      setStatus('error', 'Erreur réseau — réessaie');
+      setStatus('error', 'Network error — try again');
     }
   }
 
@@ -295,8 +294,8 @@
       const list = document.getElementById('history');
 
       if (!data.length) {
-        list.innerHTML = '<div class="empty">Aucun événement encore 👶</div>';
-        setStatus('ok', 'Connecté');
+        list.innerHTML = '<div class="empty">No events yet 👶</div>';
+        setStatus('ok', 'Connected');
         return;
       }
 
@@ -315,9 +314,9 @@
           </div>`;
       }).join('');
 
-      setStatus('ok', 'Synchronisé');
+      setStatus('ok', 'Synced');
     } catch (e) {
-      setStatus('error', "Impossible de charger l'historique");
+      setStatus('error', "Failed to load history");
     }
   }
 
