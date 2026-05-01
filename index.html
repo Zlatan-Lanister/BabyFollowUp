@@ -68,9 +68,7 @@
     font-size: 11px; font-weight: 700; text-transform: uppercase;
     letter-spacing: .08em; color: #999; margin-bottom: 12px;
   }
-  .summary-row {
-    display: flex; align-items: center; gap: 12px; padding: 8px 0;
-  }
+  .summary-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
   .summary-row + .summary-row { border-top: 1px solid #f5f5f5; }
   .summary-icon {
     width: 34px; height: 34px; border-radius: 9px; font-size: 17px;
@@ -91,8 +89,10 @@
   .entry {
     display: flex; align-items: center; gap: 12px;
     background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 10px 12px;
-    animation: fadeIn 0.3s ease;
+    animation: fadeIn 0.3s ease; cursor: pointer; transition: background 0.15s;
   }
+  .entry:active { background: #f5f5f5; }
+  .entry-edit-hint { font-size: 11px; color: #bbb; flex-shrink: 0; margin-left: 4px; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   .entry-icon {
     width: 36px; height: 36px; border-radius: 10px;
@@ -110,6 +110,49 @@
     padding: 2px 10px; color: #666; white-space: nowrap; flex-shrink: 0;
   }
   .empty { text-align: center; padding: 2rem; color: #aaa; font-size: 14px; }
+
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    display: flex; align-items: flex-end; justify-content: center;
+    z-index: 100; animation: fadeOverlay 0.2s ease;
+  }
+  @keyframes fadeOverlay { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: #fff; border-radius: 24px 24px 0 0;
+    padding: 24px 20px 40px; width: 100%; max-width: 420px;
+    animation: slideUp 0.25s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .modal-handle { width: 40px; height: 4px; background: #e0e0e0; border-radius: 2px; margin: 0 auto 20px; }
+  .modal-title { font-size: 17px; font-weight: 700; color: #1a1a1a; margin-bottom: 4px; }
+  .modal-sub { font-size: 13px; color: #999; margin-bottom: 20px; }
+  .modal-type-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 30px; font-size: 13px; font-weight: 600; margin-bottom: 24px;
+  }
+  .modal-field label {
+    font-size: 12px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .06em; color: #aaa; display: block; margin-bottom: 8px;
+  }
+  .modal-field input[type=time] {
+    width: 100%; font-size: 32px; font-weight: 700; color: #1a1a1a;
+    border: none; border-bottom: 2px solid #e0e0e0; padding: 8px 0;
+    font-family: inherit; outline: none; background: transparent; letter-spacing: 0.05em;
+  }
+  .modal-field input[type=time]:focus { border-bottom-color: #333; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 28px; }
+  .btn-cancel {
+    flex: 1; padding: 14px; border-radius: 14px; border: 1px solid #e0e0e0;
+    background: #fff; font-size: 15px; font-weight: 600; color: #666;
+    cursor: pointer; font-family: inherit;
+  }
+  .btn-save {
+    flex: 2; padding: 14px; border-radius: 14px; border: none;
+    background: #1a1a1a; font-size: 15px; font-weight: 600; color: #fff;
+    cursor: pointer; font-family: inherit;
+  }
+  .btn-save:active { opacity: 0.85; }
+  .btn-cancel:active { background: #f5f5f5; }
 </style>
 </head>
 <body>
@@ -167,18 +210,37 @@
   </div>
 </div>
 
-<div class="section-title">Recent history</div>
+<div class="section-title">Recent history — tap to edit</div>
 <div class="history" id="history"></div>
+
+<div class="modal-overlay" id="modal" style="display:none" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Edit time</div>
+    <div class="modal-sub" id="modal-date"></div>
+    <div class="modal-type-badge" id="modal-badge"></div>
+    <div class="modal-field">
+      <label>New time</label>
+      <input type="time" id="modal-time">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveEdit()">Save</button>
+    </div>
+  </div>
+</div>
 
 <script>
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyPgJ1LxpIaeDMt2qNohVmmTEz6pMtp9SQW3tCnl6wTUuKxjANSwFOwpLsK3nvVe169WA/exec';
   const MY_NAME = new URLSearchParams(window.location.search).get('who') || 'Jérémy';
 
   const LABELS = {
-    biberon:      { label: 'Bottle',       icon: '🍼', css: 'ic-bottle'    },
-    sieste_debut: { label: 'Nap start',  icon: '😴', css: 'ic-nap-start' },
-    sieste_fin:   { label: 'Nap end',    icon: '☀️', css: 'ic-nap-end'   }
+    biberon:      { label: 'Bottle',    icon: '🍼', css: 'ic-bottle',    bg: '#FFE4CA', color: '#a05a00' },
+    sieste_debut: { label: 'Nap start', icon: '😴', css: 'ic-nap-start', bg: '#C8D9FF', color: '#2a4da0' },
+    sieste_fin:   { label: 'Nap end',   icon: '☀️', css: 'ic-nap-end',   bg: '#C2EDD4', color: '#1a7a45' }
   };
+
+  let currentEditRow = null;
 
   function setStatus(state, msg) {
     document.getElementById('dot').className = 'dot ' + state;
@@ -194,7 +256,6 @@
   updateDate();
   setInterval(updateDate, 10000);
 
-  // Parse "dd/MM/yyyy HH:mm" → Date object
   function parseTS(ts) {
     if (!ts) return null;
     const [datePart, timePart] = String(ts).split(' ');
@@ -223,21 +284,14 @@
   function computeSummary(data) {
     const now = new Date();
     const todayStr = now.toLocaleDateString('en-GB');
-
     const entries = data.map(r => ({ ...r, date: parseTS(r.timestamp) })).filter(r => r.date);
-
-    // Last biberon
     const lastBottle = entries.find(r => r.type === 'biberon');
     document.getElementById('s-bottle').textContent = lastBottle
       ? `${timeAgo(lastBottle.date)} (${lastBottle.timestamp.split(' ')[1]})`
       : 'None logged';
-
-    // Last nap status
     const lastNapEnd   = entries.find(r => r.type === 'sieste_fin');
     const lastNapStart = entries.find(r => r.type === 'sieste_debut');
-
     if (lastNapEnd && (!lastNapStart || lastNapEnd.date >= lastNapStart.date)) {
-      // Find the sieste_debut that preceded this sieste_fin
       const matchingStart = entries.find(r => r.type === 'sieste_debut' && r.date < lastNapEnd.date);
       const durationStr = matchingStart
         ? ` · ${formatDuration(Math.round((lastNapEnd.date - matchingStart.date) / 60000))}`
@@ -249,29 +303,59 @@
     } else {
       document.getElementById('s-nap').textContent = 'No nap';
     }
-
-    // Total nap time today
     const todayEntries = entries
       .filter(r => r.date.toLocaleDateString('en-GB') === todayStr)
       .sort((a, b) => a.date - b.date);
-
-    let totalNapMin = 0;
-    let napStart = null;
+    let totalNapMin = 0, napStart = null;
     for (const e of todayEntries) {
-      if (e.type === 'sieste_debut') {
-        napStart = e.date;
-      } else if (e.type === 'sieste_fin' && napStart) {
+      if (e.type === 'sieste_debut') napStart = e.date;
+      else if (e.type === 'sieste_fin' && napStart) {
         totalNapMin += Math.round((e.date - napStart) / 60000);
         napStart = null;
       }
     }
     if (napStart) totalNapMin += Math.round((now - napStart) / 60000);
-
     document.getElementById('s-total').textContent = totalNapMin > 0
       ? formatDuration(totalNapMin) + (napStart ? ' (ongoing)' : '')
-      : "No nap today";
-
+      : 'No nap today';
     document.getElementById('summary').style.display = 'flex';
+  }
+
+  function openEditModal(row) {
+    currentEditRow = row;
+    const info = LABELS[row.type] || { label: row.type, icon: '?', bg: '#eee', color: '#333' };
+    document.getElementById('modal-date').textContent = row.timestamp.split(' ')[0];
+    const badge = document.getElementById('modal-badge');
+    badge.textContent = `${info.icon} ${info.label}`;
+    badge.style.background = info.bg;
+    badge.style.color = info.color;
+    document.getElementById('modal-time').value = row.timestamp.split(' ')[1];
+    document.getElementById('modal').style.display = 'flex';
+  }
+
+  function closeModal(event) {
+    if (event && event.target !== document.getElementById('modal')) return;
+    document.getElementById('modal').style.display = 'none';
+    currentEditRow = null;
+  }
+
+  async function saveEdit() {
+    if (!currentEditRow) return;
+    const newTime = document.getElementById('modal-time').value;
+    if (!newTime) return;
+    const datePart = currentEditRow.timestamp.split(' ')[0];
+    const newTimestamp = `${datePart} ${newTime}`;
+    setStatus('loading', 'Saving…');
+    document.getElementById('modal').style.display = 'none';
+    try {
+      const url = `${SCRIPT_URL}?action=update&row=${currentEditRow.row}&timestamp=${encodeURIComponent(newTimestamp)}`;
+      await fetch(url, { mode: 'no-cors' });
+      setStatus('ok', 'Time updated ✓');
+      setTimeout(loadHistory, 900);
+    } catch(e) {
+      setStatus('error', 'Network error — try again');
+    }
+    currentEditRow = null;
   }
 
   async function logEvent(type, btn) {
@@ -279,14 +363,13 @@
     r.className = 'ripple';
     btn.appendChild(r);
     setTimeout(() => r.remove(), 500);
-
     setStatus('loading', 'Saving…');
     try {
       const url = `${SCRIPT_URL}?action=add&type=${type}&who=${encodeURIComponent(MY_NAME)}`;
       await fetch(url, { mode: 'no-cors' });
       setStatus('ok', `${LABELS[type].label} logged ✓`);
       setTimeout(loadHistory, 900);
-    } catch (e) {
+    } catch(e) {
       setStatus('error', 'Network error — try again');
     }
   }
@@ -297,31 +380,28 @@
       const r = await fetch(url);
       const data = await r.json();
       const list = document.getElementById('history');
-
       if (!data.length) {
         list.innerHTML = '<div class="empty">No events yet 👶</div>';
         setStatus('ok', 'Connected');
         return;
       }
-
       computeSummary(data);
-
       list.innerHTML = data.map(row => {
         const info = LABELS[row.type] || { label: row.type, icon: '?', css: '' };
         return `
-          <div class="entry">
+          <div class="entry" onclick='openEditModal(${JSON.stringify(row).replace(/'/g, "&#39;")})'>
             <div class="entry-icon ${info.css}">${info.icon}</div>
             <div class="entry-body">
               <div class="entry-type">${info.label}</div>
               <div class="entry-time">${row.timestamp}</div>
             </div>
             <div class="entry-who">${row.who}</div>
+            <div class="entry-edit-hint">✏️</div>
           </div>`;
       }).join('');
-
       setStatus('ok', 'Synced');
-    } catch (e) {
-      setStatus('error', "Failed to load history");
+    } catch(e) {
+      setStatus('error', 'Failed to load history');
     }
   }
 
